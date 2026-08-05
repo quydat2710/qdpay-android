@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors QdpayBackgroundDark in Color.kt - XML themes (splash screen, manifest) can't
+         reference Compose Color values, so this is kept in sync by hand. -->
+    <color name="qdpay_background_dark">#0B0E14</color>
+</resources>

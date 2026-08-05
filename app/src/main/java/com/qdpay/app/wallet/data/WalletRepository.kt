@@ -1,0 +1,25 @@
+package com.qdpay.app.wallet.data
+
+import com.qdpay.app.network.WalletApi
+import com.qdpay.app.network.unwrap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class WalletRepository @Inject constructor(
+    private val walletApi: WalletApi
+) {
+    suspend fun balance(): WalletBalanceResponse = walletApi.balance().unwrap()
+
+    suspend fun transfer(receiverPhoneNumber: String, amount: Double, pin: String, description: String?): WalletTransactionResponse =
+        walletApi.transfer(TransferRequest(receiverPhoneNumber, amount, pin, description)).unwrap()
+
+    suspend fun deposit(amount: Double, description: String?): WalletTransactionResponse =
+        walletApi.deposit(DepositRequest(amount, description)).unwrap()
+
+    suspend fun withdraw(amount: Double, pin: String, description: String?): WalletTransactionResponse =
+        walletApi.withdraw(WithdrawRequest(amount, pin, description)).unwrap()
+
+    suspend fun transactions(page: Int, size: Int): PageResponse<WalletTransactionResponse> =
+        walletApi.transactions(page, size).unwrap()
+}

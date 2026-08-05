@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QDpay" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/qdpay_background_dark</item>
+    </style>
+
+    <!-- Shown while the process cold-starts, before Compose/QDpayTheme take over. postSplashScreenTheme
+         swaps back to Theme.QDpay automatically once installSplashScreen()'s caller (MainActivity)
+         calls setContent. -->
+    <style name="Theme.QDpay.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/qdpay_background_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/logo_qdpay</item>
+        <item name="postSplashScreenTheme">@style/Theme.QDpay</item>
+    </style>
+</resources>
