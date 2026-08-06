@@ -7,6 +7,7 @@ import com.qdpay.app.auth.data.RegisterOtpRequest
 import com.qdpay.app.auth.data.SetupPassPinRequest
 import com.qdpay.app.auth.data.TokenResponse
 import com.qdpay.app.auth.data.VerifyOtpRequest
+import com.qdpay.app.auth.data.VerifyPinRequest
 import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -26,6 +27,9 @@ interface AuthApi {
         @Header("Authorization") bearerPreAuthToken: String,
         @Body request: SetupPassPinRequest
     ): ApiResponse<TokenResponse>
+
+    @POST("api/v1/auth/verify-pin")
+    suspend fun verifyPin(@Body request: VerifyPinRequest): ApiResponse<Unit?>
 
     @POST("api/v1/auth/login")
     suspend fun login(@Body request: LoginRequest): ApiResponse<TokenResponse>

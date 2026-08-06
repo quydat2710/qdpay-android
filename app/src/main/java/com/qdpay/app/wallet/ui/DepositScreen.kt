@@ -59,14 +59,14 @@ fun DepositScreen(
     var showSuccessDialog by remember { mutableStateOf(false) }
 
     val presetAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L)
-    var selectedBank by remember { mutableStateOf("Vietcombank (*8899)") }
-
-    val banks = listOf(
-        "Vietcombank (*8899)",
-        "BIDV (*1234)",
-        "MBBank (*6789)",
-        "Cổng VNPay"
+    val sourceOptions = listOf(
+        Triple("Vietcombank (*8899)", "Tài khoản liên kết", R.drawable.ic_logo_bank_vcb),
+        Triple("BIDV (*1234)", "Tài khoản liên kết", R.drawable.ic_logo_bank_bidv),
+        Triple("VPBank / Cake (*6789)", "Thẻ nội địa / ATM", R.drawable.ic_logo_cake_vpbank),
+        Triple("Cổng thanh toán VNPay", "Quét QR / Thẻ ATM & Quốc tế", R.drawable.logo_vnpayqr)
     )
+
+    var selectedBank by remember { mutableStateOf("Vietcombank (*8899)") }
 
     LaunchedEffect(state.isDone) {
         if (state.isDone) {
@@ -94,7 +94,7 @@ fun DepositScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                banks.forEach { bankName ->
+                sourceOptions.forEach { (bankName, subText, iconRes) ->
                     val isSelected = selectedBank == bankName
                     Card(
                         modifier = Modifier
@@ -112,16 +112,36 @@ fun DepositScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.logo_qdpay),
+                                painter = painterResource(iconRes),
                                 contentDescription = null,
-                                modifier = Modifier.size(32.dp).clip(CircleShape)
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = bankName,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = bankName,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = subText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -47,9 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 
+import android.widget.Toast
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.platform.LocalContext
+
 @Composable
 fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -81,63 +87,69 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(listOf(Color(0xFF0288D1), Color(0xFF0277BD)))
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = profile.phoneNumber.takeLast(2),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-
-                        Spacer(Modifier.width(16.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Số điện thoại",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF90A4AE))
-                            )
-                            Text(
-                                text = profile.phoneNumber,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    color = Color(0xFF1A1A2E),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
-                                )
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val isVerified = profile.kycStatus == "VERIFIED"
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (isVerified) Color(0xFF43A047).copy(alpha = 0.12f) else Color(0xFFFB8C00).copy(alpha = 0.12f))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (isVerified) "Đã xác thực eKYC ✅" else "Chưa xác thực ⚠️",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = if (isVerified) Color(0xFF43A047) else Color(0xFFFB8C00),
-                                            fontWeight = FontWeight.Bold
-                                        )
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(listOf(Color(0xFF0288D1), Color(0xFF0277BD)))
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val avatarLabel = profile.fullName?.trim()?.takeIf { it.isNotEmpty() }
+                                    ?.let { it.first().uppercaseChar().toString() }
+                                    ?: profile.phoneNumber.takeLast(2)
+                                Text(
+                                    text = avatarLabel,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                )
+                            }
+
+                            Spacer(Modifier.width(16.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = profile.fullName?.takeIf { it.isNotBlank() } ?: profile.phoneNumber,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = Color(0xFF1A1A2E),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    )
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val isVerified = profile.kycStatus == "VERIFIED"
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isVerified) Color(0xFF43A047).copy(alpha = 0.12f) else Color(0xFFFB8C00).copy(alpha = 0.12f))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isVerified) "Đã xác thực eKYC ✅" else "Chưa xác thực ⚠️",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = if (isVerified) Color(0xFF43A047) else Color(0xFFFB8C00),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
                                 }
                             }
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        ProfileInfoRow(label = "Số điện thoại", value = profile.phoneNumber)
+                        profile.email?.takeIf { it.isNotBlank() }?.let {
+                            ProfileInfoRow(label = "Email", value = it)
+                        }
+                        profile.dateOfBirth?.takeIf { it.isNotBlank() }?.let {
+                            ProfileInfoRow(label = "Ngày sinh", value = formatDateOfBirth(it))
                         }
                     }
                 }
@@ -165,11 +177,56 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                ProfileMenuItem(icon = Icons.Default.Lock, title = "Đổi mã PIN Soft OTP / Mật khẩu", onClick = { })
-                ProfileMenuItem(icon = Icons.Default.Fingerprint, title = "Đăng nhập bằng Vân tay / Face ID", onClick = { })
-                ProfileMenuItem(icon = Icons.Default.AccountBalance, title = "Quản lý Tài khoản Ngân hàng liên kết", onClick = { })
-                ProfileMenuItem(icon = Icons.Default.Shield, title = "Hạn mức giao dịch ví (500.000.000 đ)", onClick = { })
-                ProfileMenuItem(icon = Icons.AutoMirrored.Filled.Help, title = "Trung tâm Hỗ trợ & Trợ lý AI QDPAY", onClick = { })
+                ProfileMenuItem(
+                    icon = Icons.Default.Lock,
+                    title = "Đổi mã PIN Soft OTP / Mật khẩu",
+                    onClick = { }
+                )
+
+                // Biometric Toggle Item
+                ProfileMenuItem(
+                    icon = Icons.Default.Fingerprint,
+                    title = "Đăng nhập Vân tay / Face ID",
+                    trailingContent = {
+                        Switch(
+                            checked = state.isBiometricEnabled,
+                            onCheckedChange = { isChecked ->
+                                viewModel.toggleBiometric(isChecked)
+                                val msg = if (isChecked) "Đã BẬT xác thực Vân tay / Face ID!" else "Đã TẮT xác thực sinh trắc học"
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF0288D1),
+                                uncheckedTrackColor = Color(0xFFCFD8DC)
+                            )
+                        )
+                    },
+                    onClick = {
+                        val newStatus = !state.isBiometricEnabled
+                        viewModel.toggleBiometric(newStatus)
+                        val msg = if (newStatus) "Đã BẬT xác thực Vân tay / Face ID!" else "Đã TẮT xác thực sinh trắc học"
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
+                )
+
+                ProfileMenuItem(
+                    icon = Icons.Default.AccountBalance,
+                    title = "Quản lý Tài khoản Ngân hàng liên kết",
+                    onClick = { }
+                )
+
+                ProfileMenuItem(
+                    icon = Icons.Default.Shield,
+                    title = "Hạn mức giao dịch ví (500.000.000 đ)",
+                    onClick = { }
+                )
+
+                ProfileMenuItem(
+                    icon = Icons.AutoMirrored.Filled.Help,
+                    title = "Trung tâm Hỗ trợ & Trợ lý AI QDPAY",
+                    onClick = { }
+                )
             }
         }
 
@@ -197,13 +254,14 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
 private fun ProfileMenuItem(
     icon: ImageVector,
     title: String,
+    trailingContent: @Composable (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -220,6 +278,29 @@ private fun ProfileMenuItem(
             Spacer(Modifier.width(14.dp))
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF1A1A2E), fontWeight = FontWeight.SemiBold))
         }
-        Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFFB0BEC5))
+
+        if (trailingContent != null) {
+            trailingContent()
+        } else {
+            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFFB0BEC5))
+        }
     }
 }
+
+@Composable
+private fun ProfileInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF90A4AE)))
+        Text(value, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF1A1A2E), fontWeight = FontWeight.SemiBold))
+    }
+}
+
+private fun formatDateOfBirth(isoDate: String): String =
+    runCatching {
+        java.time.LocalDate.parse(isoDate).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    }.getOrDefault(isoDate)

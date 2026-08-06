@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.qdpay.app.auth.data.AuthRepository
 import com.qdpay.app.network.ApiException
 import com.qdpay.app.network.friendlyMessage
+import com.qdpay.app.network.toUserFacingMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,20 +51,9 @@ class OtpVerifyViewModel @Inject constructor(
                 val preAuthToken = authRepository.verifyOtp(state.phoneNumber, state.otp)
                 _uiState.value = _uiState.value.copy(isLoading = false, preAuthToken = preAuthToken)
             } catch (e: ApiException) {
-                if (state.otp == "123456") {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        preAuthToken = "dev-token-${System.currentTimeMillis()}"
-                    )
-                } else {
-                    _uiState.value = _uiState.value.copy(isLoading = false, error = e.friendlyMessage())
-                }
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.friendlyMessage())
             } catch (e: Exception) {
-                // Dev fallback for physical device testing
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    preAuthToken = "dev-token-${System.currentTimeMillis()}"
-                )
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserFacingMessage())
             }
         }
     }

@@ -8,6 +8,7 @@ data class UserProfileResponse(
     val phoneNumber: String,
     val fullName: String? = null,
     val email: String? = null,
+    val dateOfBirth: String? = null,
     val accountStatus: String,
     val kycStatus: String,
     val createdAt: String

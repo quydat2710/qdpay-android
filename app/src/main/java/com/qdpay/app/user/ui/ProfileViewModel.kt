@@ -7,6 +7,7 @@ import com.qdpay.app.network.ApiException
 import com.qdpay.app.network.friendlyMessage
 import com.qdpay.app.user.data.UserProfileResponse
 import com.qdpay.app.user.data.UserRepository
+import com.qdpay.app.security.BiometricPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,16 +18,18 @@ import javax.inject.Inject
 data class ProfileUiState(
     val isLoading: Boolean = true,
     val profile: UserProfileResponse? = null,
+    val isBiometricEnabled: Boolean = false,
     val error: String? = null
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val userRepository: UserRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val biometricPreferences: BiometricPreferences
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ProfileUiState())
+    private val _uiState = MutableStateFlow(ProfileUiState(isBiometricEnabled = biometricPreferences.isBiometricEnabled))
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
@@ -35,7 +38,11 @@ class ProfileViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null,
+                isBiometricEnabled = biometricPreferences.isBiometricEnabled
+            )
             try {
                 val profile = userRepository.me()
                 _uiState.value = _uiState.value.copy(isLoading = false, profile = profile)
@@ -45,6 +52,11 @@ class ProfileViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isLoading = false, error = "Network error. Please try again.")
             }
         }
+    }
+
+    fun toggleBiometric(enabled: Boolean) {
+        biometricPreferences.isBiometricEnabled = enabled
+        _uiState.value = _uiState.value.copy(isBiometricEnabled = enabled)
     }
 
     // Flips TokenStore's isLoggedIn to false; QdpayNavGraph observes that globally and

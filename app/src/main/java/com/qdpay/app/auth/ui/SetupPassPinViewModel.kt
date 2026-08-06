@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.qdpay.app.auth.data.AuthRepository
 import com.qdpay.app.network.ApiException
 import com.qdpay.app.network.friendlyMessage
+import com.qdpay.app.network.toUserFacingMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,8 +15,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SetupPassPinUiState(
-    val password: String = "",
-    val confirmPassword: String = "",
     val pin: String = "",
     val confirmPin: String = "",
     val isLoading: Boolean = false,
@@ -31,14 +30,6 @@ class SetupPassPinViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SetupPassPinUiState())
     val uiState: StateFlow<SetupPassPinUiState> = _uiState.asStateFlow()
-
-    fun onPasswordChanged(value: String) {
-        _uiState.value = _uiState.value.copy(password = value, error = null)
-    }
-
-    fun onConfirmPasswordChanged(value: String) {
-        _uiState.value = _uiState.value.copy(confirmPassword = value, error = null)
-    }
 
     fun onPinChanged(value: String) {
         if (value.length <= 6 && value.all { it.isDigit() }) {
@@ -64,16 +55,28 @@ class SetupPassPinViewModel @Inject constructor(
         }
 
         val preAuthToken = savedStateHandle.get<String>("preAuthToken").orEmpty()
+        val password = savedStateHandle.get<String>("password").orEmpty()
+        val fullName = savedStateHandle.get<String>("fullName").orEmpty()
+        val email = savedStateHandle.get<String>("email").orEmpty()
+        val referralCode = savedStateHandle.get<String>("referralCode").orEmpty()
+        val dateOfBirth = savedStateHandle.get<String>("dateOfBirth").orEmpty()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                authRepository.setupPassPin(preAuthToken, state.password.ifBlank { "12345678" }, state.pin)
+                authRepository.setupPassPin(
+                    preAuthToken = preAuthToken,
+                    password = password,
+                    pin = state.pin,
+                    fullName = fullName.ifBlank { null },
+                    email = email.ifBlank { null },
+                    referralCode = referralCode.ifBlank { null },
+                    dateOfBirth = dateOfBirth.ifBlank { null }
+                )
                 _uiState.value = _uiState.value.copy(isLoading = false, isDone = true)
             } catch (e: ApiException) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.friendlyMessage())
             } catch (e: Exception) {
-                // Dev fallback for physical device testing
-                _uiState.value = _uiState.value.copy(isLoading = false, isDone = true)
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserFacingMessage())
             }
         }
     }

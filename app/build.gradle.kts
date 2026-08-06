@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +9,17 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
 }
+
+// Debug backend host, overridable per-machine via local.properties (gitignored) - defaults to
+// 10.0.2.2 (the emulator's alias for the host's localhost). For a physical device, add
+// debug.baseUrlHost=<your LAN IP> to local.properties instead of editing this file.
+val localProperties = Properties().apply {
+    val localPropsFile = rootProject.file("local.properties")
+    if (localPropsFile.exists()) {
+        load(FileInputStream(localPropsFile))
+    }
+}
+val debugBaseUrlHost: String = localProperties.getProperty("debug.baseUrlHost", "10.0.2.2")
 
 android {
     namespace = "com.qdpay.app"
@@ -21,9 +35,7 @@ android {
 
     buildTypes {
         debug {
-            // 10.0.2.2 is the Android EMULATOR's alias for the host machine's localhost.
-            // A physical device needs the host's real LAN IP instead - see README.
-            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080/\"")
+            buildConfigField("String", "BASE_URL", "\"http://$debugBaseUrlHost:8080/\"")
         }
         release {
             isMinifyEnabled = false
@@ -91,11 +103,15 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.security.crypto)
+    implementation(libs.androidx.biometric)
 
     implementation(libs.camerax.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
+
+    implementation(libs.mlkit.barcode.scanning)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit5.api)
     testRuntimeOnly(libs.junit5.engine)

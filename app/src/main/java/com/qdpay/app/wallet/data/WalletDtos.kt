@@ -10,7 +10,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class TransferRequest(
-    val receiverPhoneNumber: String,
+    val receiverPhoneNumber: String? = null,
+    val receiverAccountNumber: String? = null,
     val amount: Double,
     val pin: String,
     val description: String? = null
@@ -33,7 +34,14 @@ data class WithdrawRequest(
 data class WalletBalanceResponse(
     val balance: Double,
     val currency: String,
-    val status: String
+    val status: String,
+    val accountNumber: String
+)
+
+@Serializable
+data class WalletLookupResponse(
+    val fullName: String? = null,
+    val phoneNumberMasked: String
 )
 
 @Serializable
@@ -47,6 +55,12 @@ data class WalletTransactionResponse(
     val createdAt: String,
     val direction: String,
     val balanceAfter: Double
+)
+
+@Serializable
+data class RecentRecipientResponse(
+    val phoneNumber: String,
+    val fullName: String? = null
 )
 
 @Serializable

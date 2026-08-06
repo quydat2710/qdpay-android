@@ -12,8 +12,10 @@ import com.qdpay.app.navigation.QdpayNavGraph
 import com.qdpay.app.ui.theme.QDpayTheme
 import dagger.hilt.android.AndroidEntryPoint
 
+import androidx.fragment.app.FragmentActivity
+
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)

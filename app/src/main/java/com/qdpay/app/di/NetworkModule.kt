@@ -5,6 +5,7 @@ import com.qdpay.app.auth.TokenStore
 import com.qdpay.app.network.AuthApi
 import com.qdpay.app.network.AuthAuthenticator
 import com.qdpay.app.network.KycApi
+import com.qdpay.app.network.NotificationApi
 import com.qdpay.app.network.UserApi
 import com.qdpay.app.network.WalletApi
 import dagger.Module
@@ -147,4 +148,8 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideWalletApi(@Authenticated retrofit: Retrofit): WalletApi = retrofit.create(WalletApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideNotificationApi(@Authenticated retrofit: Retrofit): NotificationApi = retrofit.create(NotificationApi::class.java)
 }

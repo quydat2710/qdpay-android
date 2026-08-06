@@ -131,7 +131,7 @@ fun OtpVerifyScreen(
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "💡 Mã OTP thử nghiệm: 123456 (Hoặc mã in trong log backend)",
+                            text = "💡 Mã OTP được in trong log của server backend (SMS giả lập, chưa gửi thật)",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = Color(0xFF0288D1),
                                 fontWeight = FontWeight.Bold

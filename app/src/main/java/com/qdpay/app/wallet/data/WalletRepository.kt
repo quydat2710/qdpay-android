@@ -11,8 +11,17 @@ class WalletRepository @Inject constructor(
 ) {
     suspend fun balance(): WalletBalanceResponse = walletApi.balance().unwrap()
 
-    suspend fun transfer(receiverPhoneNumber: String, amount: Double, pin: String, description: String?): WalletTransactionResponse =
-        walletApi.transfer(TransferRequest(receiverPhoneNumber, amount, pin, description)).unwrap()
+    suspend fun transfer(
+        receiverPhoneNumber: String?,
+        receiverAccountNumber: String?,
+        amount: Double,
+        pin: String,
+        description: String?
+    ): WalletTransactionResponse =
+        walletApi.transfer(TransferRequest(receiverPhoneNumber, receiverAccountNumber, amount, pin, description)).unwrap()
+
+    suspend fun lookup(phoneNumber: String? = null, accountNumber: String? = null): WalletLookupResponse =
+        walletApi.lookup(phoneNumber, accountNumber).unwrap()
 
     suspend fun deposit(amount: Double, description: String?): WalletTransactionResponse =
         walletApi.deposit(DepositRequest(amount, description)).unwrap()
@@ -22,4 +31,7 @@ class WalletRepository @Inject constructor(
 
     suspend fun transactions(page: Int, size: Int): PageResponse<WalletTransactionResponse> =
         walletApi.transactions(page, size).unwrap()
+
+    suspend fun recentRecipients(limit: Int = 5): List<RecentRecipientResponse> =
+        walletApi.recentRecipients(limit).unwrap()
 }

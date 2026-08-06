@@ -1,10 +1,6 @@
 package com.qdpay.app.kyc.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,9 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.qdpay.app.ui.components.rememberCameraPermissionState
 
 @Composable
 fun KycCaptureScreen(
@@ -62,23 +56,16 @@ fun KycCaptureScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasCameraPermission = granted
-    }
+    val cameraPermission = rememberCameraPermissionState()
     LaunchedEffect(Unit) {
-        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+        if (!cameraPermission.hasPermission) cameraPermission.requestPermission()
     }
 
     LaunchedEffect(state.result) {
         if (state.result != null) onCompleted()
     }
 
-    if (!hasCameraPermission) {
+    if (!cameraPermission.hasPermission) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -106,7 +93,7 @@ fun KycCaptureScreen(
                 )
                 Spacer(Modifier.height(24.dp))
                 Button(
-                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    onClick = { cameraPermission.requestPermission() },
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1))
                 ) {

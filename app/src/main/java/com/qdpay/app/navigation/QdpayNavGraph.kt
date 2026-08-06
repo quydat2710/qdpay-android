@@ -16,6 +16,7 @@ import com.qdpay.app.auth.ui.KycPromptScreen
 import com.qdpay.app.auth.ui.LoginScreen
 import com.qdpay.app.auth.ui.OtpVerifyScreen
 import com.qdpay.app.auth.ui.PhoneEntryScreen
+import com.qdpay.app.auth.ui.SetProfileScreen
 import com.qdpay.app.auth.ui.SetupPassPinScreen
 import com.qdpay.app.kyc.ui.KycCaptureScreen
 import com.qdpay.app.kyc.ui.KycStatusScreen
@@ -62,11 +63,22 @@ fun QdpayNavGraph(
         // Step 2: Xác thực mã OTP (6 ô số + đếm ngược 179s)
         composable<OtpVerifyRoute> {
             OtpVerifyScreen(
-                onVerified = { preAuthToken -> navController.navigate(SetupPassPinRoute(preAuthToken)) }
+                onVerified = { preAuthToken -> navController.navigate(SetProfileRoute(preAuthToken)) }
             )
         }
 
-        // Step 3: Đặt mã PIN cho Soft OTP + Dialog thành công
+        // Step 3: Hoàn tất hồ sơ (Họ tên/Email/Ngày sinh/Mã giới thiệu) + tạo mật khẩu đăng nhập
+        composable<SetProfileRoute> {
+            SetProfileScreen(
+                onContinue = { preAuthToken, password, fullName, email, referralCode, dateOfBirth ->
+                    navController.navigate(
+                        SetupPassPinRoute(preAuthToken, password, fullName, email, referralCode, dateOfBirth)
+                    )
+                }
+            )
+        }
+
+        // Step 4: Đặt mã PIN cho Soft OTP + Dialog thành công
         composable<SetupPassPinRoute> {
             SetupPassPinScreen(
                 onDone = {
@@ -77,7 +89,7 @@ fun QdpayNavGraph(
             )
         }
 
-        // Step 4: Màn hình Định danh / Liên kết ngân hàng
+        // Step 5: Màn hình Định danh / Liên kết ngân hàng
         composable<KycPromptRoute> {
             KycPromptScreen(
                 onSkip = {
@@ -101,7 +113,7 @@ fun QdpayNavGraph(
         composable<HomeRoute> {
             MainScreen(
                 onNavigateToKyc = { navController.navigate(KycCaptureRoute) },
-                onNavigateToTransfer = { navController.navigate(TransferRoute) },
+                onNavigateToTransfer = { phone -> navController.navigate(TransferRoute(phone ?: "")) },
                 onNavigateToDeposit = { navController.navigate(DepositRoute) },
                 onNavigateToWithdraw = { navController.navigate(WithdrawRoute) },
                 onNavigateToQrScan = { navController.navigate(QrScanRoute) }
@@ -135,8 +147,10 @@ fun QdpayNavGraph(
         composable<QrScanRoute> {
             QrScanScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onQrScannedToTransfer = {
-                    navController.navigate(TransferRoute)
+                onQrScanned = { accountNumber, amount ->
+                    navController.navigate(TransferRoute(prefillAccountNumber = accountNumber, prefillAmount = amount ?: "")) {
+                        popUpTo<QrScanRoute> { inclusive = true }
+                    }
                 }
             )
         }

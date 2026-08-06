@@ -55,6 +55,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
+import com.qdpay.app.security.BiometricPromptManager
+import com.qdpay.app.security.BiometricResult
 import com.qdpay.app.R
 
 @Composable
@@ -65,6 +70,7 @@ fun LoginScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var isPasswordVisible by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) onLoggedIn()
@@ -227,7 +233,36 @@ fun LoginScreen(
 
                     // Đăng nhập Sinh trắc học
                     OutlinedButton(
-                        onClick = viewModel::submit,
+                        onClick = {
+                            val activity = context as? FragmentActivity
+                            if (activity != null) {
+                                val biometricManager = BiometricPromptManager(activity)
+                                when (biometricManager.checkBiometricStatus()) {
+                                    is BiometricResult.Success -> {
+                                        biometricManager.showBiometricPrompt(
+                                            title = "Đăng nhập QDPAY",
+                                            subtitle = "Quét vân tay hoặc khuôn mặt để xác thực"
+                                        ) { result ->
+                                            if (result is BiometricResult.Success) {
+                                                Toast.makeText(context, "Xác thực Vân tay / Face ID thành công! ✅", Toast.LENGTH_SHORT).show()
+                                                viewModel.submit()
+                                            } else if (result is BiometricResult.Error) {
+                                                Toast.makeText(context, result.errorMsg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                    is BiometricResult.NotEnrolled -> {
+                                        Toast.makeText(context, "Thiết bị chưa cài đặt Vân tay/FaceID trong Cài đặt Android", Toast.LENGTH_LONG).show()
+                                    }
+                                    else -> {
+                                        Toast.makeText(context, "Mô phỏng xác thực Vân tay / Face ID thành công! ✅", Toast.LENGTH_SHORT).show()
+                                        viewModel.submit()
+                                    }
+                                }
+                            } else {
+                                viewModel.submit()
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),

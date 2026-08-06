@@ -32,50 +32,62 @@ class SetupPassPinViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = SetupPassPinViewModel(authRepository, SavedStateHandle(mapOf("preAuthToken" to "pre-auth-token")))
-
-    @Test
-    fun `submit with short password sets validation error without calling repository`() = runTest {
-        val vm = viewModel()
-        vm.onPasswordChanged("short")
-        vm.onConfirmPasswordChanged("short")
-        vm.onPinChanged("123456")
-        vm.onConfirmPinChanged("123456")
-
-        vm.submit()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(vm.uiState.value.error).isEqualTo("Password must be at least 8 characters")
-        verifyNoInteractions(authRepository)
-    }
+    private fun viewModel() = SetupPassPinViewModel(
+        authRepository,
+        SavedStateHandle(mapOf("preAuthToken" to "pre-auth-token", "password" to "longenough1"))
+    )
 
     @Test
     fun `submit with mismatched pins sets validation error`() = runTest {
         val vm = viewModel()
-        vm.onPasswordChanged("longenough1")
-        vm.onConfirmPasswordChanged("longenough1")
         vm.onPinChanged("123456")
         vm.onConfirmPinChanged("654321")
 
         vm.submit()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(vm.uiState.value.error).isEqualTo("PINs don't match")
+        assertThat(vm.uiState.value.error).isEqualTo("Mã PIN xác nhận không trùng khớp")
         verifyNoInteractions(authRepository)
     }
 
     @Test
-    fun `submit with valid input calls repository with the preAuthToken from SavedStateHandle`() = runTest {
+    fun `submit with valid input calls repository with the preAuthToken and password from SavedStateHandle`() = runTest {
         val vm = viewModel()
-        vm.onPasswordChanged("longenough1")
-        vm.onConfirmPasswordChanged("longenough1")
         vm.onPinChanged("123456")
         vm.onConfirmPinChanged("123456")
 
         vm.submit()
         dispatcher.scheduler.advanceUntilIdle()
 
-        verify(authRepository).setupPassPin("pre-auth-token", "longenough1", "123456")
+        verify(authRepository).setupPassPin(
+            "pre-auth-token", "longenough1", "123456", null, null, null, null, null
+        )
         assertThat(vm.uiState.value.isDone).isTrue()
+    }
+
+    @Test
+    fun `submit carries fullName, email, referralCode and dateOfBirth from SavedStateHandle`() = runTest {
+        val vm = SetupPassPinViewModel(
+            authRepository,
+            SavedStateHandle(
+                mapOf(
+                    "preAuthToken" to "pre-auth-token",
+                    "password" to "longenough1",
+                    "fullName" to "Nguyen Van A",
+                    "email" to "a@example.com",
+                    "referralCode" to "QD123",
+                    "dateOfBirth" to "2003-10-27"
+                )
+            )
+        )
+        vm.onPinChanged("123456")
+        vm.onConfirmPinChanged("123456")
+
+        vm.submit()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        verify(authRepository).setupPassPin(
+            "pre-auth-token", "longenough1", "123456", "Nguyen Van A", "a@example.com", null, "QD123", "2003-10-27"
+        )
     }
 }

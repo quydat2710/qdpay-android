@@ -28,6 +28,18 @@ class TokenStore @Inject constructor(@ApplicationContext context: Context) {
     private val _isLoggedIn = MutableStateFlow(prefs.getString(KEY_ACCESS_TOKEN, null) != null)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
+    // In-memory only, one-shot - not persisted, so it never re-fires on a later cold start.
+    private val _justRegistered = MutableStateFlow(false)
+    val justRegistered: StateFlow<Boolean> = _justRegistered.asStateFlow()
+
+    fun markJustRegistered() {
+        _justRegistered.value = true
+    }
+
+    fun consumeJustRegistered() {
+        _justRegistered.value = false
+    }
+
     var accessToken: String?
         get() = prefs.getString(KEY_ACCESS_TOKEN, null)
         set(value) {

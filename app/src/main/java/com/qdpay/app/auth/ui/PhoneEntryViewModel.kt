@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.qdpay.app.auth.data.AuthRepository
 import com.qdpay.app.network.ApiException
 import com.qdpay.app.network.friendlyMessage
+import com.qdpay.app.network.toUserFacingMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +46,7 @@ class PhoneEntryViewModel @Inject constructor(
             } catch (e: ApiException) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.friendlyMessage())
             } catch (e: Exception) {
-                // Fallback for physical device testing when host backend (10.0.2.2) is not reachable on LAN
-                _uiState.value = _uiState.value.copy(isLoading = false, registeredPhoneNumber = phone)
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserFacingMessage())
             }
         }
     }

@@ -29,7 +29,8 @@ class AuthRepository @Inject constructor(
         fullName: String? = null,
         email: String? = null,
         idCardNumber: String? = null,
-        referralCode: String? = null
+        referralCode: String? = null,
+        dateOfBirth: String? = null
     ) {
         val tokens = authApi.setupPassPin(
             "Bearer $preAuthToken",
@@ -38,11 +39,17 @@ class AuthRepository @Inject constructor(
                 email = email,
                 idCardNumber = idCardNumber,
                 referralCode = referralCode,
+                dateOfBirth = dateOfBirth,
                 password = password,
                 pin = pin
             )
         ).unwrap()
         tokenStore.saveTokens(tokens.accessToken, tokens.refreshToken)
+        tokenStore.markJustRegistered()
+    }
+
+    suspend fun verifyPin(pin: String) {
+        authApi.verifyPin(VerifyPinRequest(pin)).unwrapUnit()
     }
 
     suspend fun login(phoneNumber: String, password: String) {

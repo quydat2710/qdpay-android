@@ -22,11 +22,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -102,7 +104,7 @@ fun TransferScreen(
                     items(recentRecipients) { item ->
                         Card(
                             modifier = Modifier.clickable {
-                                viewModel.onReceiverPhoneNumberChanged(item.second)
+                                viewModel.onReceiverIdentifierChanged(item.second)
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -130,12 +132,57 @@ fun TransferScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 QdpayTextField(
-                    value = state.receiverPhoneNumber,
-                    onValueChange = viewModel::onReceiverPhoneNumberChanged,
-                    label = "Số điện thoại người nhận",
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    value = state.receiverIdentifier,
+                    onValueChange = viewModel::onReceiverIdentifierChanged,
+                    label = "SĐT hoặc số tài khoản QDPAY người nhận",
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                 )
+
+                if (state.hasValidReceiverFormat) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        when {
+                            state.isLookingUpReceiver -> {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "Đang xác định người nhận...",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                )
+                            }
+                            state.resolvedReceiverName != null -> {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "Người nhận: ${state.resolvedReceiverName}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                )
+                            }
+                            state.receiverNotFound -> {
+                                Icon(
+                                    Icons.Default.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "Không tìm thấy người nhận",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.error)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -174,7 +221,7 @@ fun TransferScreen(
                 QdpayPrimaryButton(
                     text = "Chuyển tiền ngay",
                     onClick = viewModel::submit,
-                    enabled = state.receiverPhoneNumber.isNotBlank() && state.amount.isNotBlank() && state.pin.length == 6,
+                    enabled = state.canSubmit,
                     isLoading = state.isLoading
                 )
             }
@@ -225,7 +272,7 @@ fun TransferScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Người nhận SĐT: ${state.receiverPhoneNumber}",
+                            text = "Người nhận: ${state.resolvedReceiverName ?: state.receiverIdentifier}",
                             style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                         )
                         Text(

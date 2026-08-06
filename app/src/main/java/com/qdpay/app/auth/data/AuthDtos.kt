@@ -17,9 +17,13 @@ data class SetupPassPinRequest(
     val email: String? = null,
     val idCardNumber: String? = null,
     val referralCode: String? = null,
+    val dateOfBirth: String? = null,
     val password: String,
     val pin: String
 )
+
+@Serializable
+data class VerifyPinRequest(val pin: String)
 
 @Serializable
 data class LoginRequest(val phoneNumber: String, val password: String)

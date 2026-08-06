@@ -1,7 +1,16 @@
 package com.qdpay.app.qr.ui
 
+import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,19 +33,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCode
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +54,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,17 +65,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.qdpay.app.R
-import com.qdpay.app.ui.components.AnimatedQrScanIcon
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.qdpay.app.qr.QrBarcodeAnalyzer
+import com.qdpay.app.qr.buildQrTransferPayload
+import com.qdpay.app.qr.decodeQrFromImageUri
+import com.qdpay.app.qr.generateQrCodeBitmap
+import com.qdpay.app.qr.parseQrTransferPayload
+import com.qdpay.app.qr.saveQrBitmapToGallery
 import com.qdpay.app.ui.components.AnimatedScannerBox
+import com.qdpay.app.ui.components.rememberCameraPermissionState
 
 enum class QrTab {
     SCAN, MY_QR
@@ -72,19 +93,17 @@ enum class QrTab {
 @Composable
 fun QrScanScreen(
     onNavigateBack: () -> Unit,
-    onQrScannedToTransfer: () -> Unit
+    onQrScanned: (accountNumber: String, amount: String?) -> Unit,
+    viewModel: QrViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(QrTab.SCAN) }
-    var isFlashOn by remember { mutableStateOf(false) }
-    val context = LocalContext.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC)) // Modern Light Theme background
+            .background(Color(0xFFF8FAFC))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,7 +127,6 @@ fun QrScanScreen(
                 )
             }
 
-            // Dual Tab Switcher Header (Light Mode)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,20 +144,12 @@ fun QrScanScreen(
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedQrScanIcon(
-                            tint = if (selectedTab == QrTab.SCAN) Color.White else Color(0xFF475569),
-                            laserColor = if (selectedTab == QrTab.SCAN) Color(0xFF2FE0C4) else Color(0xFF0288D1),
-                            size = 18.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Quét mã QR",
-                            color = if (selectedTab == QrTab.SCAN) Color.White else Color(0xFF475569),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
+                    Text(
+                        text = "Quét mã QR",
+                        color = if (selectedTab == QrTab.SCAN) Color.White else Color(0xFF475569),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
                 }
 
                 Box(
@@ -171,29 +181,76 @@ fun QrScanScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Main Content Body based on selected Tab
             when (selectedTab) {
-                QrTab.SCAN -> QrScanView(
-                    isFlashOn = isFlashOn,
-                    onToggleFlash = { isFlashOn = !isFlashOn },
-                    onPickGallery = {
-                        Toast.makeText(context, "Chọn ảnh QR từ thư viện", Toast.LENGTH_SHORT).show()
-                    },
-                    onDemoScan = onQrScannedToTransfer
-                )
-                QrTab.MY_QR -> MyQrView()
+                QrTab.SCAN -> QrScanView(onQrScanned = onQrScanned)
+                QrTab.MY_QR -> MyQrView(viewModel = viewModel)
             }
         }
     }
 }
 
 @Composable
-private fun QrScanView(
-    isFlashOn: Boolean,
-    onToggleFlash: () -> Unit,
-    onPickGallery: () -> Unit,
-    onDemoScan: () -> Unit
-) {
+private fun QrScanView(onQrScanned: (accountNumber: String, amount: String?) -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraPermission = rememberCameraPermissionState()
+    var isFlashOn by remember { mutableStateOf(false) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var hasHandledResult by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!cameraPermission.hasPermission) cameraPermission.requestPermission()
+    }
+
+    fun handleDecoded(raw: String) {
+        if (hasHandledResult) return
+        val payload = parseQrTransferPayload(raw)
+        if (payload == null) {
+            Toast.makeText(context, "Mã QR không hợp lệ hoặc không phải mã QDPAY", Toast.LENGTH_SHORT).show()
+            return
+        }
+        hasHandledResult = true
+        onQrScanned(payload.accountNumber, payload.amount)
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            decodeQrFromImageUri(context, uri) { raw ->
+                if (raw != null) {
+                    handleDecoded(raw)
+                } else {
+                    Toast.makeText(context, "Không tìm thấy mã QR trong ảnh này", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    if (!cameraPermission.hasPermission) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFF0288D1), modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Cần quyền truy cập Camera để quét mã QR",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF475569), textAlign = TextAlign.Center)
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { cameraPermission.requestPermission() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1))
+                ) {
+                    Text("Cấp quyền Camera", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -203,47 +260,39 @@ private fun QrScanView(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Animated Scanner Box Frame with Moving Laser Beam
         AnimatedScannerBox(
             boxSize = 275.dp,
             accentColor = Color(0xFF0288D1),
             laserColor = Color(0xFF2FE0C4)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.logo_qdpay),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(170.dp)
-                        .clip(RoundedCornerShape(16.dp))
+            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx)
+                        val executor = ContextCompat.getMainExecutor(ctx)
+                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                        cameraProviderFuture.addListener({
+                            val cameraProvider = cameraProviderFuture.get()
+                            val preview = Preview.Builder().build().also {
+                                it.surfaceProvider = previewView.surfaceProvider
+                            }
+                            val analysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                                .also { it.setAnalyzer(executor, QrBarcodeAnalyzer { raw -> handleDecoded(raw) }) }
+                            val selector = CameraSelector.Builder().requireLensFacing(CameraSelector.LENS_FACING_BACK).build()
+                            cameraProvider.unbindAll()
+                            camera = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                        }, executor)
+                        previewView
+                    }
                 )
-
-                // Badge inside scan area
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0288D1).copy(alpha = 0.9f))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "⚡ Hỗ trợ VietQR / QDPAY QR",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
             }
         }
 
         Text(
-            text = "Hướng camera vào mã QR VietQR hoặc mã QDPAY để quét tự động",
+            text = "Hướng camera vào mã QR QDPAY để chuyển tiền tự động",
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = Color(0xFF64748B),
                 textAlign = TextAlign.Center,
@@ -252,14 +301,16 @@ private fun QrScanView(
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
-        // Action Toolbar (Flashlight & Gallery)
         Row(
             horizontalArrangement = Arrangement.spacedBy(32.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.clickable(onClick = onToggleFlash)
+                modifier = Modifier.clickable {
+                    isFlashOn = !isFlashOn
+                    camera?.cameraControl?.enableTorch(isFlashOn)
+                }
             ) {
                 Box(
                     modifier = Modifier
@@ -285,7 +336,9 @@ private fun QrScanView(
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.clickable(onClick = onPickGallery)
+                modifier = Modifier.clickable {
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
             ) {
                 Box(
                     modifier = Modifier
@@ -310,34 +363,13 @@ private fun QrScanView(
             }
         }
 
-        // Demo Quick Scan Action Button with Animated QR Icon
-        Button(
-            onClick = onDemoScan,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(bottom = 8.dp),
-            shape = RoundedCornerShape(26.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1))
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedQrScanIcon(tint = Color.White, size = 20.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Quét thử mã QR Chuyển tiền",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = Color.White
-                )
-            }
-        }
-
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun MyQrView() {
+private fun MyQrView(viewModel: QrViewModel) {
+    val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var customAmount by remember { mutableStateOf("") }
     var isEditingAmount by remember { mutableStateOf(false) }
@@ -349,7 +381,21 @@ private fun MyQrView() {
             .padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Branded VietQR / QDPAY Card (Light Theme)
+        if (state.isLoading) {
+            Spacer(Modifier.height(80.dp))
+            CircularProgressIndicator(color = Color(0xFF0288D1))
+            return@Column
+        }
+        if (state.error != null || state.accountNumber == null) {
+            Spacer(Modifier.height(80.dp))
+            Text(state.error ?: "Không tải được mã QR", color = MaterialTheme.colorScheme.error)
+            return@Column
+        }
+
+        val accountNumber = state.accountNumber!!
+        val payload = remember(accountNumber, customAmount) { buildQrTransferPayload(accountNumber, customAmount.ifBlank { null }) }
+        val qrBitmap = remember(payload) { generateQrCodeBitmap(payload) }
+
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -363,71 +409,59 @@ private fun MyQrView() {
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // VietQR Header Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text(
+                        text = "QDPAY",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = Color(0xFF0288D1),
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.logo_qdpay),
-                            contentDescription = null,
+                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF0277BD), modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "QDPAY",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                color = Color(0xFF0288D1),
-                                fontWeight = FontWeight.Bold
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFE0F2FE))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "QDPAY QR",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Color(0xFF0277BD),
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFE0F2FE))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "VietQR NAPAS247",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF0277BD),
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Centered Large QR Code
                 Box(
                     modifier = Modifier
                         .size(220.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFFF8FAFC))
+                        .background(Color.White)
                         .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.logo_qdpay),
+                        bitmap = qrBitmap.asImageBitmap(),
                         contentDescription = "Mã QR nhận tiền",
-                        modifier = Modifier
-                            .size(160.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.size(200.dp)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // User Info
                 Text(
-                    text = "NGUYỄN QUÝ ĐẠT",
+                    text = state.fullName.orEmpty(),
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = Color(0xFF0F172A),
                         fontWeight = FontWeight.Bold,
@@ -437,36 +471,15 @@ private fun MyQrView() {
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Số TK / SĐT: 0346857241",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color(0xFF475569),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy",
-                        tint = Color(0xFF0288D1),
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clickable {
-                                Toast.makeText(context, "Đã sao chép số tài khoản!", Toast.LENGTH_SHORT).show()
-                            }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
                 Text(
-                    text = "Ví QDPAY (Liên kết Vietcombank)",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF64748B))
+                    text = "Số tài khoản QDPAY: $accountNumber",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = Color(0xFF475569),
+                        fontWeight = FontWeight.SemiBold
+                    )
                 )
 
-                // Optional Amount Request Badge
-                if (customAmount.isNotEmpty()) {
+                if (customAmount.isNotBlank()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
@@ -475,7 +488,7 @@ private fun MyQrView() {
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "Số tiền yêu cầu: ${try { "%,d đ".format(customAmount.toLong()) } catch (e: Exception) { customAmount }}",
+                            text = "Số tiền yêu cầu: ${try { "%,.0f đ".format(customAmount.toDouble()) } catch (e: NumberFormatException) { customAmount }}",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 color = Color(0xFF0288D1),
                                 fontWeight = FontWeight.Bold
@@ -488,7 +501,6 @@ private fun MyQrView() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Enter Specific Amount Expandable Section (Light Theme Card)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -520,42 +532,45 @@ private fun MyQrView() {
                     )
                 }
 
-                AnimatedVisibility(visible = isEditingAmount) {
-                    Column {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = customAmount,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) customAmount = it },
-                            label = { Text("Số tiền (VNĐ)") },
-                            textStyle = TextStyle(color = Color(0xFF0F172A), fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color(0xFF0F172A),
-                                unfocusedTextColor = Color(0xFF0F172A),
-                                focusedBorderColor = Color(0xFF0288D1),
-                                unfocusedBorderColor = Color(0xFFCBD5E1),
-                                focusedLabelColor = Color(0xFF0288D1),
-                                unfocusedLabelColor = Color(0xFF64748B)
-                            )
+                if (isEditingAmount) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = customAmount,
+                        onValueChange = { if (it.all { char -> char.isDigit() }) customAmount = it },
+                        label = { Text("Số tiền (VNĐ)") },
+                        textStyle = TextStyle(color = Color(0xFF0F172A), fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF0F172A),
+                            unfocusedTextColor = Color(0xFF0F172A),
+                            focusedBorderColor = Color(0xFF0288D1),
+                            unfocusedBorderColor = Color(0xFFCBD5E1),
+                            focusedLabelColor = Color(0xFF0288D1),
+                            unfocusedLabelColor = Color(0xFF64748B)
                         )
-                    }
+                    )
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Actions Row: Download & Share QR (Light Theme)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
                 onClick = {
-                    Toast.makeText(context, "Đã lưu mã QR vào thư viện ảnh!", Toast.LENGTH_SHORT).show()
+                    val uri = try {
+                        saveQrBitmapToGallery(context, qrBitmap, "QDPAY_QR_$accountNumber")
+                    } catch (e: SecurityException) {
+                        null
+                    }
+                    val message = if (uri != null) "Đã lưu mã QR vào thư viện ảnh!" else "Không thể lưu ảnh trên thiết bị này"
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -572,7 +587,21 @@ private fun MyQrView() {
 
             Button(
                 onClick = {
-                    Toast.makeText(context, "Đã chia sẻ mã QR nhận tiền!", Toast.LENGTH_SHORT).show()
+                    val uri = try {
+                        saveQrBitmapToGallery(context, qrBitmap, "QDPAY_QR_${accountNumber}_share")
+                    } catch (e: SecurityException) {
+                        null
+                    }
+                    if (uri == null) {
+                        Toast.makeText(context, "Không thể chia sẻ ảnh trên thiết bị này", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ mã QR"))
                 },
                 modifier = Modifier
                     .weight(1f)

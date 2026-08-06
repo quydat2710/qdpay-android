@@ -2,8 +2,10 @@ package com.qdpay.app.network
 
 import com.qdpay.app.wallet.data.DepositRequest
 import com.qdpay.app.wallet.data.PageResponse
+import com.qdpay.app.wallet.data.RecentRecipientResponse
 import com.qdpay.app.wallet.data.TransferRequest
 import com.qdpay.app.wallet.data.WalletBalanceResponse
+import com.qdpay.app.wallet.data.WalletLookupResponse
 import com.qdpay.app.wallet.data.WalletTransactionResponse
 import com.qdpay.app.wallet.data.WithdrawRequest
 import retrofit2.http.Body
@@ -25,9 +27,18 @@ interface WalletApi {
     @GET("api/v1/wallet/balance")
     suspend fun balance(): ApiResponse<WalletBalanceResponse>
 
+    @GET("api/v1/wallet/lookup")
+    suspend fun lookup(
+        @Query("phoneNumber") phoneNumber: String?,
+        @Query("accountNumber") accountNumber: String?
+    ): ApiResponse<WalletLookupResponse>
+
     @GET("api/v1/wallet/transactions")
     suspend fun transactions(
         @Query("page") page: Int,
         @Query("size") size: Int
     ): ApiResponse<PageResponse<WalletTransactionResponse>>
+
+    @GET("api/v1/wallet/recent-recipients")
+    suspend fun recentRecipients(@Query("limit") limit: Int): ApiResponse<List<RecentRecipientResponse>>
 }
