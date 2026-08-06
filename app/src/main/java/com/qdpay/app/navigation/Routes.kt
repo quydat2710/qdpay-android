@@ -18,11 +18,15 @@ import kotlinx.serialization.Serializable
 @Serializable object KycPromptRoute
 @Serializable object KycCaptureRoute
 @Serializable object KycStatusRoute
-@Serializable data class TransferRoute(
+@Serializable data class TransferGraphRoute(
     val prefillPhoneNumber: String = "",
     val prefillAccountNumber: String = "",
     val prefillAmount: String = ""
 )
+@Serializable object TransferDetailsRoute
+@Serializable object TransferReviewRoute
+@Serializable object TransferPinRoute
+@Serializable object TransferResultRoute
 @Serializable object DepositRoute
 @Serializable object WithdrawRoute
 @Serializable object QrScanRoute

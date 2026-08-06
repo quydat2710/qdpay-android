@@ -2,6 +2,7 @@ package com.qdpay.app.wallet.data
 
 import com.qdpay.app.network.WalletApi
 import com.qdpay.app.network.unwrap
+import com.qdpay.app.network.unwrapUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,4 +35,18 @@ class WalletRepository @Inject constructor(
 
     suspend fun recentRecipients(limit: Int = 5): List<RecentRecipientResponse> =
         walletApi.recentRecipients(limit).unwrap()
+
+    suspend fun saveRecipient(
+        receiverPhoneNumber: String?,
+        receiverAccountNumber: String?,
+        nickname: String
+    ): SavedRecipientResponse =
+        walletApi.saveRecipient(SaveRecipientRequest(receiverPhoneNumber, receiverAccountNumber, nickname)).unwrap()
+
+    suspend fun savedRecipients(): List<SavedRecipientResponse> =
+        walletApi.savedRecipients().unwrap()
+
+    suspend fun deleteSavedRecipient(publicId: String) {
+        walletApi.deleteSavedRecipient(publicId).unwrapUnit()
+    }
 }

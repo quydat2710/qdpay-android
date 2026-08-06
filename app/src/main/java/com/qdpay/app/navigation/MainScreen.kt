@@ -1,6 +1,12 @@
 package com.qdpay.app.navigation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,20 +86,29 @@ fun MainScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-            when (selectedTab) {
-                MainTab.Home -> HomeScreen(
-                    onNavigateToKyc = onNavigateToKyc,
-                    onNavigateToTransfer = onNavigateToTransfer,
-                    onNavigateToDeposit = onNavigateToDeposit,
-                    onNavigateToWithdraw = onNavigateToWithdraw,
-                    onNavigateToQrScan = onNavigateToQrScan,
-                    onNavigateToNotification = { selectedTab = MainTab.Notifications }
-                )
-                MainTab.Notifications -> NotificationScreen(
-                    onNavigateBack = { selectedTab = MainTab.Home }
-                )
-                MainTab.History -> TransactionHistoryScreen()
-                MainTab.Profile -> ProfileScreen()
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(150))
+                },
+                label = "TabSwitchTransition"
+            ) { tab ->
+                when (tab) {
+                    MainTab.Home -> HomeScreen(
+                        onNavigateToKyc = onNavigateToKyc,
+                        onNavigateToTransfer = onNavigateToTransfer,
+                        onNavigateToDeposit = onNavigateToDeposit,
+                        onNavigateToWithdraw = onNavigateToWithdraw,
+                        onNavigateToQrScan = onNavigateToQrScan,
+                        onNavigateToNotification = { selectedTab = MainTab.Notifications },
+                        onNavigateToHistory = { selectedTab = MainTab.History }
+                    )
+                    MainTab.Notifications -> NotificationScreen(
+                        onNavigateBack = { selectedTab = MainTab.Home }
+                    )
+                    MainTab.History -> TransactionHistoryScreen()
+                    MainTab.Profile -> ProfileScreen()
+                }
             }
         }
     }
@@ -107,20 +123,27 @@ private fun LightBottomNavigation(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp)
-                .shadow(8.dp, RoundedCornerShape(33.dp)),
-            shape = RoundedCornerShape(33.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                .height(68.dp)
+                .shadow(4.dp, RoundedCornerShape(34.dp))
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(34.dp)
+                ),
+            shape = RoundedCornerShape(34.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f))
         ) {
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BottomTabItem(
@@ -138,9 +161,8 @@ private fun LightBottomNavigation(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Reserved center gap — the floating QR button sits above this, exactly centered
-                // because it has an equal number of equal-weight tabs on either side.
-                Spacer(modifier = Modifier.width(56.dp))
+                // Reserved center gap for floating QR button
+                Spacer(modifier = Modifier.width(44.dp))
 
                 BottomTabItem(
                     icon = Icons.Default.History,
@@ -159,13 +181,11 @@ private fun LightBottomNavigation(
             }
         }
 
-        // Floating QR button — the outer ring matches the page background (not the card's white),
-        // so where it overlaps the card it reads as a notch cut through to the page behind it,
-        // and it protrudes above the card's top edge instead of sitting flush inside it.
+        // Floating QR button
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-18).dp)
+                .offset(y = (-12).dp)
                 .size(70.dp)
                 .clip(CircleShape)
                 .background(PageBackground),
@@ -205,25 +225,29 @@ private fun BottomTabItem(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) Color(0xFFE0F2FE) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(vertical = 5.dp, horizontal = 2.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (isSelected) Color(0xFF0288D1) else Color(0xFFB0BEC5),
-            modifier = Modifier.size(24.dp)
+            tint = if (isSelected) Color(0xFF0288D1) else Color(0xFF94A3B8),
+            modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = if (isSelected) Color(0xFF0288D1) else Color(0xFFB0BEC5),
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                fontSize = 11.sp
-            )
+                color = if (isSelected) Color(0xFF0288D1) else Color(0xFF94A3B8),
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 10.5.sp
+            ),
+            softWrap = false,
+            maxLines = 1
         )
     }
 }

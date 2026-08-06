@@ -4,35 +4,53 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qdpay.app.network.toUserFacingMessage
+import com.qdpay.app.wallet.data.RecentRecipientResponse
+import com.qdpay.app.wallet.data.SavedRecipientResponse
 import com.qdpay.app.wallet.data.WalletRepository
+import com.qdpay.app.wallet.data.WalletTransactionResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private val PHONE_REGEX = Regex("^0\\d{9}$")
 private val ACCOUNT_NUMBER_REGEX = Regex("^[1-9]\\d{9}$")
 
+sealed interface TransferOutcome {
+    data class Success(val transaction: WalletTransactionResponse) : TransferOutcome
+    data class Failure(val message: String, val attemptedAtEpochMillis: Long) : TransferOutcome
+}
+
 data class TransferUiState(
     val receiverIdentifier: String = "",
-    val amount: String = "",
-    val pin: String = "",
-    val description: String = "",
     val isLookingUpReceiver: Boolean = false,
     val resolvedReceiverName: String? = null,
     val receiverNotFound: Boolean = false,
-    val isLoading: Boolean = false,
-    val error: String? = null,
-    val isDone: Boolean = false
+    val recentRecipients: List<RecentRecipientResponse> = emptyList(),
+    val savedRecipients: List<SavedRecipientResponse> = emptyList(),
+    val saveRecipientAfterTransfer: Boolean = false,
+
+    val amount: String = "",
+    val description: String = "",
+    val isDescriptionEditedByUser: Boolean = false,
+
+    val pin: String = "",
+    val isSubmitting: Boolean = false,
+    val result: TransferOutcome? = null,
+    val error: String? = null
 ) {
     val isPhoneIdentifier: Boolean get() = PHONE_REGEX.matches(receiverIdentifier)
     val isAccountNumberIdentifier: Boolean get() = ACCOUNT_NUMBER_REGEX.matches(receiverIdentifier)
     val hasValidReceiverFormat: Boolean get() = isPhoneIdentifier || isAccountNumberIdentifier
+    val canProceedFromRecipientStep: Boolean get() =
+        hasValidReceiverFormat && resolvedReceiverName != null && !isLookingUpReceiver
+    val canProceedFromAmountStep: Boolean get() = (amount.toDoubleOrNull() ?: 0.0) > 0.0
     val canSubmit: Boolean get() =
-        hasValidReceiverFormat && resolvedReceiverName != null && amount.isNotBlank() && pin.length == 6 && !isLoading
+        canProceedFromRecipientStep && canProceedFromAmountStep && pin.length == 6 && !isSubmitting
 }
 
 @HiltViewModel
@@ -54,15 +72,58 @@ class TransferViewModel @Inject constructor(
 
     init {
         if (_uiState.value.hasValidReceiverFormat) lookupReceiver()
+        loadRecentRecipients()
+        loadSavedRecipients()
+    }
+
+    private fun loadRecentRecipients() {
+        viewModelScope.launch {
+            try {
+                val recents = walletRepository.recentRecipients()
+                _uiState.update { it.copy(recentRecipients = recents) }
+            } catch (e: Exception) {
+                // Non-critical list; the flow must work even if this fails.
+            }
+        }
+    }
+
+    private fun loadSavedRecipients() {
+        viewModelScope.launch {
+            try {
+                val saved = walletRepository.savedRecipients()
+                _uiState.update { it.copy(savedRecipients = saved) }
+            } catch (e: Exception) {
+                // Non-critical list; the flow must work even if this fails.
+            }
+        }
+    }
+
+    fun onSaveRecipientToggled(value: Boolean) {
+        _uiState.update { it.copy(saveRecipientAfterTransfer = value) }
+    }
+
+    fun deleteSavedRecipient(publicId: String) {
+        viewModelScope.launch {
+            try {
+                walletRepository.deleteSavedRecipient(publicId)
+                _uiState.update { state ->
+                    state.copy(savedRecipients = state.savedRecipients.filterNot { it.id == publicId })
+                }
+            } catch (e: Exception) {
+                // Best-effort; the sheet simply keeps showing the entry if deletion failed.
+            }
+        }
     }
 
     fun onReceiverIdentifierChanged(value: String) {
-        _uiState.value = _uiState.value.copy(
-            receiverIdentifier = value,
-            error = null,
-            resolvedReceiverName = null,
-            receiverNotFound = false
-        )
+        _uiState.update {
+            it.copy(
+                receiverIdentifier = value,
+                error = null,
+                resolvedReceiverName = null,
+                receiverNotFound = false
+            )
+        }
         lookupJob?.cancel()
         if (_uiState.value.hasValidReceiverFormat) lookupReceiver()
     }
@@ -70,42 +131,52 @@ class TransferViewModel @Inject constructor(
     private fun lookupReceiver() {
         val state = _uiState.value
         lookupJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLookingUpReceiver = true)
+            _uiState.update { it.copy(isLookingUpReceiver = true) }
             try {
                 val result = if (state.isAccountNumberIdentifier) {
                     walletRepository.lookup(accountNumber = state.receiverIdentifier)
                 } else {
                     walletRepository.lookup(phoneNumber = state.receiverIdentifier)
                 }
-                _uiState.value = _uiState.value.copy(
-                    isLookingUpReceiver = false,
-                    resolvedReceiverName = result.fullName ?: result.phoneNumberMasked,
-                    receiverNotFound = false
-                )
+                val resolvedName = result.fullName ?: result.phoneNumberMasked
+                _uiState.update {
+                    it.copy(
+                        isLookingUpReceiver = false,
+                        resolvedReceiverName = resolvedName,
+                        receiverNotFound = false,
+                        description = if (!it.isDescriptionEditedByUser) resolvedName else it.description
+                    )
+                }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLookingUpReceiver = false,
-                    resolvedReceiverName = null,
-                    receiverNotFound = true
-                )
+                _uiState.update {
+                    it.copy(
+                        isLookingUpReceiver = false,
+                        resolvedReceiverName = null,
+                        receiverNotFound = true
+                    )
+                }
             }
         }
     }
 
     fun onAmountChanged(value: String) {
         if (value.isEmpty() || value.matches(Regex("^\\d*\\.?\\d*$"))) {
-            _uiState.value = _uiState.value.copy(amount = value, error = null)
+            _uiState.update { it.copy(amount = value, error = null) }
         }
     }
 
     fun onPinChanged(value: String) {
         if (value.length <= 6 && value.all { it.isDigit() }) {
-            _uiState.value = _uiState.value.copy(pin = value, error = null)
+            _uiState.update { it.copy(pin = value, error = null) }
         }
     }
 
     fun onDescriptionChanged(value: String) {
-        _uiState.value = _uiState.value.copy(description = value)
+        _uiState.update { it.copy(description = value, isDescriptionEditedByUser = true) }
+    }
+
+    fun retryAfterFailure() {
+        _uiState.update { it.copy(pin = "", result = null, error = null) }
     }
 
     fun submit() {
@@ -119,23 +190,41 @@ class TransferViewModel @Inject constructor(
             else -> null
         }
         if (validationError != null) {
-            _uiState.value = state.copy(error = validationError)
+            _uiState.update { it.copy(error = validationError) }
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isSubmitting = true, error = null) }
             try {
-                walletRepository.transfer(
+                val transaction = walletRepository.transfer(
                     receiverPhoneNumber = state.receiverIdentifier.takeIf { state.isPhoneIdentifier },
                     receiverAccountNumber = state.receiverIdentifier.takeIf { state.isAccountNumberIdentifier },
                     amount = amount!!,
                     pin = state.pin,
                     description = state.description.ifBlank { null }
                 )
-                _uiState.value = _uiState.value.copy(isLoading = false, isDone = true)
+                _uiState.update {
+                    it.copy(isSubmitting = false, result = TransferOutcome.Success(transaction))
+                }
+                if (state.saveRecipientAfterTransfer) {
+                    try {
+                        walletRepository.saveRecipient(
+                            receiverPhoneNumber = state.receiverIdentifier.takeIf { state.isPhoneIdentifier },
+                            receiverAccountNumber = state.receiverIdentifier.takeIf { state.isAccountNumberIdentifier },
+                            nickname = state.resolvedReceiverName ?: state.receiverIdentifier
+                        )
+                    } catch (e: Exception) {
+                        // Best-effort (e.g. already saved) - never blocks the main transfer flow.
+                    }
+                }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserFacingMessage())
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        result = TransferOutcome.Failure(e.toUserFacingMessage(), System.currentTimeMillis())
+                    )
+                }
             }
         }
     }

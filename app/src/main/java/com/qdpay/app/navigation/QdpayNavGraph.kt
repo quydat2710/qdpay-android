@@ -11,6 +11,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.qdpay.app.auth.ui.KycPromptScreen
 import com.qdpay.app.auth.ui.LoginScreen
@@ -22,7 +23,11 @@ import com.qdpay.app.kyc.ui.KycCaptureScreen
 import com.qdpay.app.kyc.ui.KycStatusScreen
 import com.qdpay.app.qr.ui.QrScanScreen
 import com.qdpay.app.wallet.ui.DepositScreen
-import com.qdpay.app.wallet.ui.TransferScreen
+import com.qdpay.app.wallet.ui.TransferDetailsScreen
+import com.qdpay.app.wallet.ui.TransferPinScreen
+import com.qdpay.app.wallet.ui.TransferResultScreen
+import com.qdpay.app.wallet.ui.TransferReviewScreen
+import com.qdpay.app.wallet.ui.TransferViewModel
 import com.qdpay.app.wallet.ui.WithdrawScreen
 
 @Composable
@@ -113,7 +118,7 @@ fun QdpayNavGraph(
         composable<HomeRoute> {
             MainScreen(
                 onNavigateToKyc = { navController.navigate(KycCaptureRoute) },
-                onNavigateToTransfer = { phone -> navController.navigate(TransferRoute(phone ?: "")) },
+                onNavigateToTransfer = { phone -> navController.navigate(TransferGraphRoute(phone ?: "")) },
                 onNavigateToDeposit = { navController.navigate(DepositRoute) },
                 onNavigateToWithdraw = { navController.navigate(WithdrawRoute) },
                 onNavigateToQrScan = { navController.navigate(QrScanRoute) }
@@ -131,8 +136,37 @@ fun QdpayNavGraph(
             KycStatusScreen()
         }
 
-        composable<TransferRoute> {
-            TransferScreen(onDone = { navController.popBackStack() })
+        // Chuyển tiền: wizard 3 bước nhập liệu (chi tiết -> xác nhận -> PIN) + màn kết quả,
+        // dùng chung 1 TransferViewModel scope theo graph để dữ liệu không mất khi back giữa các bước.
+        navigation<TransferGraphRoute>(startDestination = TransferDetailsRoute::class) {
+            composable<TransferDetailsRoute> {
+                TransferDetailsScreen(
+                    viewModel = navController.transferViewModel(),
+                    onBack = { navController.popBackStack<TransferGraphRoute>(inclusive = true) },
+                    onContinue = { navController.navigate(TransferReviewRoute) }
+                )
+            }
+            composable<TransferReviewRoute> {
+                TransferReviewScreen(
+                    viewModel = navController.transferViewModel(),
+                    onBack = { navController.popBackStack() },
+                    onConfirm = { navController.navigate(TransferPinRoute) }
+                )
+            }
+            composable<TransferPinRoute> {
+                TransferPinScreen(
+                    viewModel = navController.transferViewModel(),
+                    onBack = { navController.popBackStack() },
+                    onSubmitted = { navController.navigate(TransferResultRoute) }
+                )
+            }
+            composable<TransferResultRoute> {
+                TransferResultScreen(
+                    viewModel = navController.transferViewModel(),
+                    onExit = { navController.popBackStack<TransferGraphRoute>(inclusive = true) },
+                    onRetry = { navController.popBackStack() }
+                )
+            }
         }
 
         composable<DepositRoute> {
@@ -148,7 +182,7 @@ fun QdpayNavGraph(
             QrScanScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onQrScanned = { accountNumber, amount ->
-                    navController.navigate(TransferRoute(prefillAccountNumber = accountNumber, prefillAmount = amount ?: "")) {
+                    navController.navigate(TransferGraphRoute(prefillAccountNumber = accountNumber, prefillAmount = amount ?: "")) {
                         popUpTo<QrScanRoute> { inclusive = true }
                     }
                 }
@@ -156,3 +190,8 @@ fun QdpayNavGraph(
         }
     }
 }
+
+/** All transfer wizard steps share one TransferViewModel, scoped to the nested graph's own back-stack entry. */
+@Composable
+private fun NavHostController.transferViewModel(): TransferViewModel =
+    hiltViewModel(getBackStackEntry<TransferGraphRoute>())

@@ -3,14 +3,18 @@ package com.qdpay.app.network
 import com.qdpay.app.wallet.data.DepositRequest
 import com.qdpay.app.wallet.data.PageResponse
 import com.qdpay.app.wallet.data.RecentRecipientResponse
+import com.qdpay.app.wallet.data.SaveRecipientRequest
+import com.qdpay.app.wallet.data.SavedRecipientResponse
 import com.qdpay.app.wallet.data.TransferRequest
 import com.qdpay.app.wallet.data.WalletBalanceResponse
 import com.qdpay.app.wallet.data.WalletLookupResponse
 import com.qdpay.app.wallet.data.WalletTransactionResponse
 import com.qdpay.app.wallet.data.WithdrawRequest
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface WalletApi {
@@ -41,4 +45,13 @@ interface WalletApi {
 
     @GET("api/v1/wallet/recent-recipients")
     suspend fun recentRecipients(@Query("limit") limit: Int): ApiResponse<List<RecentRecipientResponse>>
+
+    @POST("api/v1/wallet/saved-recipients")
+    suspend fun saveRecipient(@Body request: SaveRecipientRequest): ApiResponse<SavedRecipientResponse>
+
+    @GET("api/v1/wallet/saved-recipients")
+    suspend fun savedRecipients(): ApiResponse<List<SavedRecipientResponse>>
+
+    @DELETE("api/v1/wallet/saved-recipients/{publicId}")
+    suspend fun deleteSavedRecipient(@Path("publicId") publicId: String): ApiResponse<Unit?>
 }

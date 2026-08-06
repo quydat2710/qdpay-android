@@ -34,22 +34,37 @@ fun QdpayAmountField(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         if (presetAmounts.isNotEmpty()) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(top = 10.dp)
-            ) {
-                items(presetAmounts) { preset ->
-                    SuggestionChip(
-                        onClick = { onValueChange(preset.toString()) },
-                        label = { Text("%,d đ".format(preset)) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        modifier = Modifier.height(32.dp)
-                    )
-                }
-            }
+            QdpayAmountPresetChips(
+                presetAmounts = presetAmounts,
+                onPresetSelected = onValueChange,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+    }
+}
+
+/** Row of preset-amount chips, shared by [QdpayAmountField] and [QdpayHeroAmountField]. */
+@Composable
+fun QdpayAmountPresetChips(
+    presetAmounts: List<Long>,
+    onPresetSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        modifier = modifier
+    ) {
+        items(presetAmounts) { preset ->
+            SuggestionChip(
+                onClick = { onPresetSelected(preset.toString()) },
+                label = { Text("%,d đ".format(preset)) },
+                colors = SuggestionChipDefaults.suggestionChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ),
+                modifier = Modifier.height(32.dp)
+            )
         }
     }
 }

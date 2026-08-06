@@ -3,6 +3,7 @@ package com.qdpay.app.wallet.ui
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,14 +22,27 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCard
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.Lock
@@ -37,6 +51,8 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -45,13 +61,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +112,7 @@ fun HomeScreen(
     onNavigateToWithdraw: () -> Unit,
     onNavigateToQrScan: () -> Unit,
     onNavigateToNotification: () -> Unit,
+    onNavigateToHistory: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -128,8 +149,8 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .height(190.dp)
+                    .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(Brush.verticalGradient(listOf(QdpayBlueDeep, QdpayBlue)))
             )
 
@@ -137,7 +158,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -146,15 +167,16 @@ fun HomeScreen(
                             painter = painterResource(R.drawable.logo_qdpay),
                             contentDescription = null,
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = "Ví QDPAY",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 color = Color.White,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp
                             )
                         )
                     }
@@ -164,13 +186,15 @@ fun HomeScreen(
                         IconButton(
                             onClick = onNavigateToNotification,
                             modifier = Modifier
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.2f))
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
                                 contentDescription = "Thông báo",
-                                tint = Color.White
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -179,8 +203,8 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(top = 8.dp, end = 8.dp)
-                                    .size(18.dp)
+                                    .padding(top = 2.dp, end = 2.dp)
+                                    .size(15.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFFE53935)),
                                 contentAlignment = Alignment.Center
@@ -190,13 +214,112 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp
+                                        fontSize = 9.sp
                                     )
                                 )
                             }
                         }
                     }
                 }
+
+                // User Profile Header Row (Avatar 44dp + Account Holder Name 15sp + Amber KYC Badge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Avatar circle
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.25f))
+                            .border(1.2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val displayName = state.fullName?.trim()?.takeIf { it.isNotEmpty() }
+                        if (displayName != null) {
+                            val initial = displayName.split(" ").lastOrNull()?.firstOrNull()?.uppercase() ?: "U"
+                            Text(
+                                text = initial,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp
+                                )
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "Avatar",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column {
+                        val userName = state.fullName?.trim()?.takeIf { it.isNotEmpty() } ?: "NGUYỄN QUÝ ĐẠT"
+                        Text(
+                            text = userName.uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                        )
+
+                        Spacer(Modifier.height(3.dp))
+
+                        // Loyalty / KYC Badge Pill (Glassmorphic Amber highlight for action)
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (state.kycStatus == "VERIFIED")
+                                        Color.White.copy(alpha = 0.2f)
+                                    else
+                                        Color(0xFFFF9800).copy(alpha = 0.20f)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (state.kycStatus == "VERIFIED") Color.White.copy(alpha = 0.4f) else Color(0xFFFFB74D).copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onNavigateToKyc() }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (state.kycStatus == "VERIFIED") Icons.Default.VerifiedUser else Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = if (state.kycStatus == "VERIFIED") Color.White else Color(0xFFFFE0B2),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (state.kycStatus == "VERIFIED") "Thân thiết" else "Chưa xác thực KYC",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (state.kycStatus == "VERIFIED") Color.White else Color(0xFFFFE0B2),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                )
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = if (state.kycStatus == "VERIFIED") Color.White.copy(alpha = 0.8f) else Color(0xFFFFE0B2).copy(alpha = 0.8f),
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
 
                 // Hero Wallet Card — translucent glass card floating over the gradient
                 HeroWalletCard(
@@ -207,14 +330,15 @@ fun HomeScreen(
                         } else {
                             showPinDialog = true
                         }
-                    }
+                    },
+                    onDepositClick = onNavigateToDeposit
                 )
             }
         }
 
         Spacer(Modifier.height(20.dp))
 
-        // Quick Action Grid (8 services)
+        // Quick Action Grid (8 services) — 3-color scheme (Blue, Green, Teal)
         Text(
             text = "Dịch vụ tiện ích",
             style = MaterialTheme.typography.titleMedium.copy(
@@ -227,84 +351,103 @@ fun HomeScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        val badgeColors = listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary
-        )
+        val blueBg = Color(0xFFE3F2FD)
+        val blueIcon = Color(0xFF0288D1)
 
-        Row(
+        val tealBg = Color(0xFFE0F2F1)
+        val tealIcon = Color(0xFF00897B)
+
+        val greenBg = Color(0xFFE8F5E9)
+        val greenIcon = Color(0xFF2E7D32)
+
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            QuickServiceItem(
-                icon = Icons.AutoMirrored.Filled.Send,
-                label = "Chuyển tiền",
-                badgeColor = badgeColors[0],
-                onClick = { onNavigateToTransfer(null) },
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.ArrowDownward,
-                label = "Nạp tiền",
-                badgeColor = badgeColors[1],
-                onClick = onNavigateToDeposit,
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.ArrowUpward,
-                label = "Rút tiền",
-                badgeColor = badgeColors[0],
-                onClick = onNavigateToWithdraw,
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.QrCodeScanner,
-                label = "Quét QR",
-                badgeColor = badgeColors[1],
-                onClick = onNavigateToQrScan,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.padding(vertical = 14.dp, horizontal = 4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QuickServiceItem(
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        label = "Chuyển tiền",
+                        badgeColor = blueBg,
+                        iconTint = blueIcon,
+                        onClick = { onNavigateToTransfer(null) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = "Nạp tiền",
+                        badgeColor = greenBg,
+                        iconTint = greenIcon,
+                        onClick = onNavigateToDeposit,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = "Rút tiền",
+                        badgeColor = blueBg,
+                        iconTint = blueIcon,
+                        onClick = onNavigateToWithdraw,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.QrCodeScanner,
+                        label = "Quét QR",
+                        badgeColor = tealBg,
+                        iconTint = tealIcon,
+                        onClick = onNavigateToQrScan,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QuickServiceItem(
+                        icon = Icons.Filled.PhoneAndroid,
+                        label = "Nạp ĐT",
+                        badgeColor = tealBg,
+                        iconTint = tealIcon,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.ReceiptLong,
+                        label = "Hóa đơn",
+                        badgeColor = greenBg,
+                        iconTint = greenIcon,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.AddCard,
+                        label = "Ví liên kết",
+                        badgeColor = blueBg,
+                        iconTint = blueIcon,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickServiceItem(
+                        icon = Icons.Filled.ElectricBolt,
+                        label = "Điện nước",
+                        badgeColor = greenBg,
+                        iconTint = greenIcon,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-        ) {
-            QuickServiceItem(
-                icon = Icons.Filled.PhoneAndroid,
-                label = "Nạp ĐT",
-                badgeColor = badgeColors[0],
-                onClick = { },
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.ReceiptLong,
-                label = "Hóa đơn",
-                badgeColor = badgeColors[1],
-                onClick = { },
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.AddCard,
-                label = "Ví liên kết",
-                badgeColor = badgeColors[0],
-                onClick = { },
-                modifier = Modifier.weight(1f)
-            )
-            QuickServiceItem(
-                icon = Icons.Filled.ElectricBolt,
-                label = "Điện nước",
-                badgeColor = badgeColors[1],
-                onClick = { },
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
         // eKYC Banner (If not verified)
         if (state.kycStatus != "VERIFIED") {
@@ -317,13 +460,13 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            .background(Color(0xFFFFF3E0)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Security,
+                            imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = Color(0xFFF57C00),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -333,27 +476,104 @@ fun HomeScreen(
                             text = "Xác thực danh tính (eKYC)",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
                             )
                         )
-                        Text(
-                            text = "Mở khóa chuyển rút tiền và tăng hạn mức lên 500M đ.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        )
+                        Spacer(Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("✔ ", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Chuyển & rút tiền dễ dàng", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("✔ ", color = Color(0xFF2E7D32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Hạn mức lên tới 500M đ", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp))
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = onNavigateToKyc,
                         shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = QdpayBlue)
                     ) {
-                        Text("Xác thực", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                        Text("Xác thực ngay", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
+            Spacer(Modifier.height(20.dp))
+        }
+
+        // Recent Activity Widget (Biến động gần đây)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Giao dịch gần đây",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onNavigateToHistory)
+                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Xem thêm",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = QdpayBlue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                )
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Xem thêm lịch sử giao dịch",
+                    tint = QdpayBlue,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                RecentActivityItem(
+                    title = "Nạp tiền vào ví QDPAY",
+                    time = "Hôm nay, 10:30",
+                    amount = "+500.000 đ",
+                    isCredit = true,
+                    icon = Icons.Filled.ArrowDownward
+                )
+                Spacer(Modifier.height(2.dp))
+                RecentActivityItem(
+                    title = "Chuyển tiền thành công",
+                    time = "Hôm qua, 15:45",
+                    amount = "-120.000 đ",
+                    isCredit = false,
+                    icon = Icons.AutoMirrored.Filled.Send
+                )
+            }
+        }
 
             Spacer(Modifier.height(24.dp))
-        }
 
         // Recent Contacts Carousel (Quick Transfer) — only shown once there is real transfer history
         if (state.recentRecipients.isNotEmpty()) {
@@ -445,103 +665,18 @@ fun HomeScreen(
             }
         }
     }
-    }
+}
 
     if (showPinDialog) {
-        var pinInput by remember { mutableStateOf("") }
-
-        AlertDialog(
-            onDismissRequest = {
+        BankingPinBottomSheet(
+            state = state,
+            onDismiss = {
                 showPinDialog = false
                 viewModel.clearPinDialogError()
             },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(QdpayBlue),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = "Nhập mã PIN",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF101521),
-                        textAlign = TextAlign.Center
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Nhập mã PIN Soft OTP để xem số dư",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color(0xFF64748B),
-                            textAlign = TextAlign.Center
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = {
-                            if (it.length <= 6 && it.all { c -> c.isDigit() }) {
-                                pinInput = it
-                                viewModel.clearPinDialogError()
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(0.6f)
-                    )
-                    state.pinDialogError?.let { errorMsg ->
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = errorMsg,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton(
-                        onClick = { viewModel.verifyPinAndUnlock(pinInput) },
-                        enabled = pinInput.length == 6 && !state.isPinVerifying
-                    ) {
-                        if (state.isPinVerifying) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = QdpayBlue)
-                        } else {
-                            Text("Xác nhận", color = QdpayBlue, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton(onClick = {
-                        showPinDialog = false
-                        viewModel.clearPinDialogError()
-                    }) {
-                        Text("Hủy", color = Color.Gray)
-                    }
-                }
-            },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(20.dp)
+            onPinSubmit = { pin ->
+                viewModel.verifyPinAndUnlock(pin)
+            }
         )
     }
 
@@ -605,8 +740,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeroWalletCard(state: HomeUiState, onEyeClick: () -> Unit) {
-    val balanceVisible = state.isBalanceVisible
+private fun HeroWalletCard(
+    state: HomeUiState,
+    onEyeClick: () -> Unit,
+    onDepositClick: () -> Unit
+) {
+    val balanceVisible = state.isBalanceUnlocked && state.isBalanceVisible
 
     val mutedText = Color(0xFF64748B)
     val darkText = Color(0xFF101521)
@@ -615,14 +754,14 @@ private fun HeroWalletCard(state: HomeUiState, onEyeClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .shadow(8.dp, RoundedCornerShape(22.dp)),
-        shape = RoundedCornerShape(22.dp),
+            .shadow(4.dp, RoundedCornerShape(26.dp)),
+        shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp)
+                .padding(20.dp)
         ) {
             Column {
                 Row(
@@ -630,57 +769,90 @@ private fun HeroWalletCard(state: HomeUiState, onEyeClick: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onEyeClick)
+                    ) {
                         Text(
                             text = "Số dư khả dụng",
                             style = MaterialTheme.typography.labelLarge.copy(color = mutedText)
                         )
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            onClick = onEyeClick,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (balanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = "Ẩn hiện số dư",
-                                tint = mutedText
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = if (balanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = "Ẩn hiện số dư",
+                            tint = mutedText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    // Active Primary Wallet Label
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFE8F5E9))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2E7D32),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Ví chính",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = Color(0xFF2E7D32),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
                             )
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Interactive Balance Amount Row with 150ms Crossfade Animation
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onEyeClick)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    when {
+                        state.isLoading -> CircularProgressIndicator(color = QdpayBlue, modifier = Modifier.size(26.dp))
+                        state.error != null -> Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        else -> {
+                            AnimatedContent(
+                                targetState = balanceVisible,
+                                transitionSpec = {
+                                    fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(150))
+                                },
+                                label = "BalanceCrossfade"
+                            ) { isVisible ->
+                                val formatted = if (isVisible && state.balance != null) {
+                                    "%,d đ".format(state.balance.balance.toLong())
+                                } else if (isVisible) "0 đ" else "•••••••• đ"
+
+                                Text(
+                                    text = formatted,
+                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                        color = darkText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 26.sp
+                                    )
+                                )
+                            }
                         }
                     }
-
-                    Text(
-                        text = "QDPAY WALLET",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = QdpayBlue,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    )
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                when {
-                    state.isLoading -> CircularProgressIndicator(color = QdpayBlue, modifier = Modifier.size(28.dp))
-                    state.error != null -> Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                    state.balance != null -> {
-                        val formatted = if (balanceVisible) {
-                            val amt = state.balance!!.balance
-                            "%,d đ".format(amt.toLong())
-                        } else "•••••••• đ"
-                        Text(
-                            text = formatted,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                color = darkText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 30.sp
-                            )
-                        )
-                    }
-                    else -> Text(if (balanceVisible) "0 đ" else "•••••••• đ", style = MaterialTheme.typography.headlineLarge.copy(color = darkText))
-                }
-
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -691,10 +863,13 @@ private fun HeroWalletCard(state: HomeUiState, onEyeClick: () -> Unit) {
                     val context = LocalContext.current
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable(enabled = state.phoneNumber != null) {
-                            clipboardManager.setText(AnnotatedString(state.phoneNumber.orEmpty()))
-                            Toast.makeText(context, "Đã sao chép số điện thoại", Toast.LENGTH_SHORT).show()
-                        }
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = state.phoneNumber != null) {
+                                clipboardManager.setText(AnnotatedString(state.phoneNumber.orEmpty()))
+                                Toast.makeText(context, "Đã sao chép số điện thoại", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
                     ) {
                         Text(
                             text = "SĐT: ${state.phoneNumber.orEmpty()}",
@@ -709,14 +884,28 @@ private fun HeroWalletCard(state: HomeUiState, onEyeClick: () -> Unit) {
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedLiveBadge(color = Color(0xFF2E7D32), size = 8.dp)
-                        Spacer(Modifier.width(6.dp))
+                    // Quick Deposit Action Pill (+ Nạp tiền)
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFE0F2FE))
+                            .clickable(onClick = onDepositClick)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Nạp tiền",
+                            tint = QdpayBlue,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "STATUS: ONLINE",
+                            text = "Nạp tiền",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF2E7D32),
-                                fontWeight = FontWeight.Bold
+                                color = QdpayBlue,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
                             )
                         )
                     }
@@ -731,32 +920,36 @@ private fun QuickServiceItem(
     icon: ImageVector,
     label: String,
     badgeColor: Color,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clickable(onClick = onClick)
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(badgeColor.copy(alpha = 0.15f)),
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(badgeColor),
             contentAlignment = Alignment.Center
         ) {
             if (label == "Quét QR") {
                 AnimatedQrScanIcon(
-                    tint = badgeColor,
+                    tint = iconTint,
                     laserColor = Color(0xFF2FE0C4),
-                    size = 26.dp
+                    size = 24.dp
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = badgeColor,
-                    modifier = Modifier.size(26.dp)
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -764,9 +957,258 @@ private fun QuickServiceItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp
+            ),
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun RecentActivityItem(
+    title: String,
+    time: String,
+    amount: String,
+    isCredit: Boolean,
+    icon: ImageVector
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(if (isCredit) Color(0xFFE8F5E9) else Color(0xFFF5F7FA)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isCredit) Color(0xFF2E7D32) else Color(0xFF64748B),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF101521),
+                    fontSize = 13.sp
+                )
+            )
+            Text(
+                text = time,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = Color(0xFF64748B),
+                    fontSize = 11.sp
+                )
+            )
+        }
+        Text(
+            text = amount,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = if (isCredit) Color(0xFF2E7D32) else Color(0xFF101521),
+                fontSize = 13.sp
             )
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BankingPinBottomSheet(
+    state: HomeUiState,
+    onDismiss: () -> Unit,
+    onPinSubmit: (String) -> Unit
+) {
+    var pinInput by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    // Auto-submit when 6 digits are typed
+    LaunchedEffect(pinInput) {
+        if (pinInput.length == 6 && !state.isPinVerifying) {
+            onPinSubmit(pinInput)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFFE2E8F0))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Header Row: Title + Close Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.width(32.dp))
+                Text(
+                    text = "Nhập mã PIN",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = Color(0xFF101521),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Đóng",
+                        tint = Color(0xFF64748B)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                text = "Vui lòng nhập mã PIN Soft OTP để mở khóa số dư ví",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = Color(0xFF64748B),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // 6 PIN Dots Indicator
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(6) { index ->
+                    val isFilled = index < pinInput.length
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isFilled) QdpayBlue else Color(0xFFF1F5F9)
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isFilled) QdpayBlue else Color(0xFFCBD5E1),
+                                shape = CircleShape
+                            )
+                    )
+                }
+            }
+
+            // Error / Loading Status Display
+            if (state.pinDialogError != null) {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = state.pinDialogError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    )
+                )
+            } else if (state.isPinVerifying) {
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = QdpayBlue)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Đang xác thực mã PIN...", color = QdpayBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            } else {
+                Spacer(Modifier.height(24.dp))
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // On-screen Banking Custom Numpad Keypad (3x4 Grid)
+            val keys = listOf(
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
+                listOf("", "0", "backspace")
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                keys.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        row.forEach { key ->
+                            Box(
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (key.isNotEmpty()) Color(0xFFF8FAFC) else Color.Transparent
+                                    )
+                                    .clickable(enabled = key.isNotEmpty() && !state.isPinVerifying) {
+                                        if (key == "backspace") {
+                                            if (pinInput.isNotEmpty()) {
+                                                pinInput = pinInput.dropLast(1)
+                                            }
+                                        } else if (pinInput.length < 6) {
+                                            pinInput += key
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when (key) {
+                                    "backspace" -> Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                                        contentDescription = "Xóa",
+                                        tint = Color(0xFF475569),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    "" -> { /* Empty slot */ }
+                                    else -> Text(
+                                        text = key,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            color = Color(0xFF0F172A),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 24.sp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+        }
     }
 }

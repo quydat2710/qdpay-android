@@ -64,6 +64,22 @@ data class RecentRecipientResponse(
 )
 
 @Serializable
+data class SaveRecipientRequest(
+    val receiverPhoneNumber: String? = null,
+    val receiverAccountNumber: String? = null,
+    val nickname: String
+)
+
+@Serializable
+data class SavedRecipientResponse(
+    val id: String,
+    val nickname: String,
+    val fullName: String? = null,
+    val phoneNumberMasked: String,
+    val accountNumber: String
+)
+
+@Serializable
 data class PageResponse<T>(
     val content: List<T>,
     val page: Int,

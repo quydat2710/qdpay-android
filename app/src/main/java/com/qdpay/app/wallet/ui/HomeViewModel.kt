@@ -27,6 +27,8 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val balance: WalletBalanceResponse? = null,
     val phoneNumber: String? = null,
+    val fullName: String? = null,
+    val avatarUrl: String? = null,
     val kycStatus: String? = null,
     val unreadNotificationCount: Long = 0,
     val recentRecipients: List<RecentRecipientResponse> = emptyList(),
@@ -74,6 +76,8 @@ class HomeViewModel @Inject constructor(
                         isLoading = false,
                         balance = balance,
                         phoneNumber = profile.phoneNumber,
+                        fullName = profile.fullName,
+                        avatarUrl = profile.avatarUrl,
                         kycStatus = profile.kycStatus,
                         unreadNotificationCount = unreadCount,
                         recentRecipients = recentRecipients
